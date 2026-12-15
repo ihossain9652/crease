@@ -127,7 +127,7 @@ class ScreensTest {
         captureRoboImage("$out/02_scoring_live.png") { CreaseTheme { ScoringScreen(d.vm, d.live) } }
     }
 
-    @Config(qualifiers = "w400dp-h860dp-xxhdpi-night")
+    @Config(qualifiers = "w400dp-h860dp-night-xxhdpi")
     @Test fun scoringDark() {
         val d = seed()
         captureRoboImage("$out/03_scoring_dark.png") { CreaseTheme { ScoringScreen(d.vm, d.live) } }

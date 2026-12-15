@@ -189,18 +189,22 @@ fun NewMatchScreen(vm: AppVm) {
                 }
                 1 -> {
                     SectionLabel("Format")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Presets.forEach { p ->
-                            val on = p == preset
-                            Column(
-                                Modifier.width(104.dp).clip(RoundedCornerShape(14.dp))
-                                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest)
-                                    .border(1.dp, if (on) Color.Transparent else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
-                                    .clickable { preset = p; rules = p.rules }
-                                    .padding(vertical = 12.dp, horizontal = 12.dp),
-                            ) {
-                                Text(p.name, fontWeight = FontWeight.Bold, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                                Text(p.sub, style = MaterialTheme.typography.bodySmall, color = if (on) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Presets.chunked(3).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { p ->
+                                    val on = p == preset
+                                    Column(
+                                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                            .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest)
+                                            .border(1.dp, if (on) Color.Transparent else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                                            .clickable { preset = p; rules = p.rules }
+                                            .padding(vertical = 12.dp, horizontal = 12.dp),
+                                    ) {
+                                        Text(p.name, fontWeight = FontWeight.Bold, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                                        Text(p.sub, style = MaterialTheme.typography.bodySmall, color = if (on) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                             }
                         }
                     }

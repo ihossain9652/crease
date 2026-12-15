@@ -72,7 +72,7 @@ private fun DrawScope.field(lhb: Boolean) {
         cv.nativeCanvas.drawText(if (offRight) "LEG" else "OFF", c.x - r * 0.72f, c.y + r * 0.04f, p)
         cv.nativeCanvas.drawText(if (offRight) "OFF" else "LEG", c.x + r * 0.72f, c.y + r * 0.04f, p)
         p.textSize = r * 0.07f
-        cv.nativeCanvas.drawText("BOWLER", c.x, c.y - ph - r * 0.06f, p)
+        cv.nativeCanvas.drawText("BOWLER", c.x, c.y - ph - r * 0.1f, p)
     }
 }
 
@@ -149,9 +149,10 @@ private fun DrawScope.axisText(text: String, x: Float, y: Float, color: Color, s
     }
 }
 
+/** Axis top that splits into 4 whole-number ticks. */
 private fun niceMax(v: Int): Int {
-    val steps = listOf(5, 10, 20, 25, 50, 100, 200, 250, 500, 1000)
-    for (s in steps) if (v <= s * 4) return ((v + s - 1) / s).coerceAtLeast(1) * s
+    val steps = listOf(1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000)
+    for (st in steps) if (v <= st * 4) return st * 4
     return v
 }
 

@@ -399,7 +399,7 @@ private fun ThisOver(s: MatchState, inn: Innings) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (showing != null) "Over ${showing.index + 1}" else "New over", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                if (showing != null) Text("${showing.runs} runs", style = MaterialTheme.typography.labelLarge.merge(Num), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (showing != null) Text("${showing.runs} run${if (showing.runs == 1) "" else "s"}", style = MaterialTheme.typography.labelLarge.merge(Num), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(10.dp))
             val st = rememberLazyListState()

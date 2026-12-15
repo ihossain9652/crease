@@ -122,7 +122,9 @@ class CardPainter(private val vm: AppVm, private val s: MatchState) {
             val team = s.setup.teams[t]
             fill.color = team.color.toInt()
             canvas?.drawCircle(pad + 34f, y - 12f, 26f, fill)
+            y -= 5f
             text(team.short.take(3).uppercase(), pad + 34f, tp(20f, 0xFFFFFFFF.toInt(), true), Paint.Align.CENTER)
+            y += 5f
             text(ellipsize(team.name, tp(36f, ink, true), 520f), pad + 80f, tp(36f, ink, true))
             text(teamScores(s, t), width - pad - 24f, tp(36f, ink, s.result?.winner == t), Paint.Align.RIGHT)
             y += 70f
