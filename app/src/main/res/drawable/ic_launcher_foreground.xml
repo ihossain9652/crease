@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- crease line -->
+    <path android:fillColor="#33FFFFFF" android:pathData="M26,76 H82 V78.5 H26 Z" />
+    <!-- stumps -->
+    <path android:fillColor="#FFF6F3EA" android:pathData="M39,38 h5.5 v38 h-5.5 Z M51.25,38 h5.5 v38 h-5.5 Z M63.5,38 h5.5 v38 h-5.5 Z" />
+    <!-- bails -->
+    <path android:fillColor="#FFE9C46A" android:pathData="M38,33.5 h15.5 v3 h-15.5 Z M54.5,33.5 h15.5 v3 h-15.5 Z" />
+    <!-- ball -->
+    <path android:fillColor="#FFD62828" android:pathData="M74,64 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
+    <path android:strokeColor="#FFF6F3EA" android:strokeWidth="1.2" android:fillColor="#00000000"
+        android:pathData="M68.5,57.5 Q74,64 68.5,70.5 M79.5,57.5 Q74,64 79.5,70.5" />
+</vector>
