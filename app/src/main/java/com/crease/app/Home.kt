@@ -469,7 +469,7 @@ fun PlayerScreen(vm: AppVm, id: String) {
                 StatGrid(listOf("Catches" to "${c.catches}", "Stumpings" to "${c.stumpings}", "Run outs" to "${c.runOuts}", "" to ""))
                 if (shots.isNotEmpty()) {
                     SectionLabel("Career wagon wheel")
-                    CardBox { Box(Modifier.padding(12.dp)) { WagonWheel(shots, Modifier.fillMaxWidth()) } }
+                    CardBox { Box(Modifier.padding(12.dp)) { WagonWheel(shots, Modifier.fillMaxWidth(), lhb = p?.batHand == "LHB") } }
                 }
                 SectionLabel("Recent matches")
                 if (lines.isEmpty()) Text("No matches yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
