@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +52,7 @@ import com.crease.app.engine.dismissalText
 import com.crease.app.engine.f1
 import com.crease.app.engine.f2
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScorecardScreen(vm: AppVm, id: String) {
     val m = vm.match(id) ?: run { LaunchedEffect(Unit) { vm.back() }; return }

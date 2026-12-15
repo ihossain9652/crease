@@ -258,7 +258,7 @@ fun ScoreHeader(vm: AppVm, s: MatchState) {
     ) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TeamBadge(team.short, 0x33FFFFFF, 34.dp)
+                TeamBadge(team.short, 0x33FFFFFFL, 34.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(team.name, color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (inn != null && s.rules.inningsPerSide > 1) {
@@ -288,7 +288,7 @@ fun ScoreHeader(vm: AppVm, s: MatchState) {
             }
             Spacer(Modifier.height(8.dp))
             Text(s.status(), color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            AnimatedVisibility(inn?.freeHit == true && inn.closed == null) {
+            AnimatedVisibility(inn != null && inn.freeHit && inn.closed == null) {
                 Box(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(8.dp)).background(C.Gold).padding(horizontal = 10.dp, vertical = 4.dp)) {
                     Text("FREE HIT", color = Color(0xFF3A2D05), fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge)
                 }

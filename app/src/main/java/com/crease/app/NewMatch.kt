@@ -223,7 +223,7 @@ fun NewMatchScreen(vm: AppVm) {
                                     .clickable { toss = i }.padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                TeamBadge(t.short, if (on) 0x33FFFFFF else t.color, 48.dp)
+                                TeamBadge(t.short, if (on) 0x33FFFFFFL else t.color, 48.dp)
                                 Spacer(Modifier.height(8.dp))
                                 Text(t.name, fontWeight = FontWeight.Bold, color = if (on) Color.White else MaterialTheme.colorScheme.onSurface, maxLines = 1)
                             }
