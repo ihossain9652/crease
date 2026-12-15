@@ -231,7 +231,7 @@ fun InningsCard(vm: AppVm, s: MatchState, inn: Innings) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChartsTab(vm: AppVm, s: MatchState) {
+internal fun ChartsTab(vm: AppVm, s: MatchState) {
     val inns = s.innings.filter { it.overs.isNotEmpty() }
     if (inns.isEmpty()) { Text("Charts appear after the first over.", Modifier.padding(16.dp)); return }
     SectionLabel("Manhattan · runs per over")
