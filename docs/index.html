@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crease · live cricket scores</title>
+<meta name="description" content="Follow live scores from Crease, the cricket scoring app.">
+<meta name="theme-color" content="#0F5132">
+<style>
+  :root { --pitch:#0F5132; --ivory:#F6F3EA; --ink:#1B1D1A; --muted:#6B6F66; --line:#E2DED2; --ball:#D62828; --gold:#E9C46A; --four:#1D4E89; --six:#6A4C93; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--ivory); color:var(--ink); }
+  header { background:var(--pitch); color:#fff; padding:22px 20px 26px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:900; font-size:26px; letter-spacing:-.5px; }
+  .brand svg { width:34px; height:34px; }
+  main { max-width:560px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border-radius:18px; padding:16px; margin:12px 0; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .muted { color:var(--muted); font-size:14px; }
+  .live { display:inline-block; background:var(--ball); color:#fff; font-weight:900; font-size:11px; padding:2px 6px; border-radius:6px; margin-right:8px; letter-spacing:.5px; }
+  .row { display:flex; align-items:center; gap:10px; margin:8px 0; }
+  .badge { width:30px; height:30px; border-radius:50%; color:#fff; font-weight:900; font-size:10px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .team { flex:1; font-weight:600; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .score { font-variant-numeric: tabular-nums; font-size:17px; }
+  .win { font-weight:900; }
+  .line { margin-top:8px; font-weight:600; }
+  .line.live-c { color:var(--ball); } .line.done-c { color:var(--pitch); }
+  .big { font-size:52px; font-weight:900; letter-spacing:-2px; font-variant-numeric: tabular-nums; }
+  .hero { border-radius:22px; color:#fff; padding:18px; margin:12px 0; }
+  .stats { display:flex; gap:18px; margin-top:6px; } .stats div small { display:block; opacity:.7; font-size:11px; }
+  .stats b { font-variant-numeric: tabular-nums; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric: tabular-nums; }
+  td { padding:8px 4px; } td.n { text-align:right; width:44px; } th { text-align:right; color:var(--muted); font-weight:500; font-size:13px; padding:4px; } th:first-child { text-align:left; }
+  .balls { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .b { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; background:#D6EBDD; color:#07301D; }
+  .b.dot { background:#E7E3D6; color:var(--muted); } .b.w { background:var(--ball); color:#fff; } .b.f { background:var(--four); color:#fff; } .b.s { background:var(--six); color:#fff; } .b.x { background:var(--gold); color:#3A2D05; font-size:10px; }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; margin:16px 0; }
+  a.btn, button.btn { display:inline-block; text-decoration:none; border:none; cursor:pointer; padding:12px 18px; border-radius:24px; font-weight:700; font-size:15px; }
+  .primary { background:var(--pitch); color:#fff; } .outline { background:transparent; color:var(--pitch); border:1.5px solid var(--pitch) !important; }
+  input { font-size:22px; letter-spacing:4px; text-transform:uppercase; padding:12px 14px; border-radius:12px; border:1.5px solid var(--line); width:100%; }
+  h2 { font-size:13px; letter-spacing:1.2px; color:var(--muted); text-transform:uppercase; margin:22px 4px 6px; }
+  footer { text-align:center; color:var(--muted); font-size:13px; padding:30px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 108 108"><rect width="108" height="108" rx="24" fill="#0B3F27"/><rect x="26" y="76" width="56" height="2.5" fill="#ffffff44"/><rect x="39" y="38" width="5.5" height="38" rx="1" fill="#F6F3EA"/><rect x="51.25" y="38" width="5.5" height="38" rx="1" fill="#F6F3EA"/><rect x="63.5" y="38" width="5.5" height="38" rx="1" fill="#F6F3EA"/><rect x="38" y="33.5" width="15.5" height="3" rx="1" fill="#E9C46A"/><rect x="54.5" y="33.5" width="15.5" height="3" rx="1" fill="#E9C46A"/><circle cx="74" cy="64" r="9" fill="#D62828"/></svg>
+    Crease
+  </div>
+  <div id="sub" style="opacity:.85;margin-top:6px">Live cricket scores</div>
+</header>
+<main id="app"><p class="muted">Loading…</p></main>
+<footer>Scored with Crease · free and open source · <a href="https://github.com/ihossain9652/crease">GitHub</a></footer>
+
+<script>
+const PROJECT = "tidy-together-3e763";
+const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+const DOWNLOAD = "https://github.com/ihossain9652/crease/releases/latest";
+const app = document.getElementById("app");
+const code = (new URLSearchParams(location.search).get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+// Firestore REST values -> plain JS
+function val(v) {
+  if (!v) return null;
+  if ("stringValue" in v) return v.stringValue;
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return v.doubleValue;
+  if ("booleanValue" in v) return v.booleanValue;
+  if ("nullValue" in v) return null;
+  if ("mapValue" in v) return obj(v.mapValue.fields || {});
+  if ("arrayValue" in v) return (v.arrayValue.values || []).map(val);
+  return null;
+}
+function obj(fields) { const o = {}; for (const k in fields) o[k] = val(fields[k]); return o; }
+async function get(path) {
+  const r = await fetch(`${BASE}/${path}`);
+  if (!r.ok) throw new Error(r.status === 404 ? "notfound" : "http " + r.status);
+  return obj((await r.json()).fields || {});
+}
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const color = n => "#" + (Number(n) & 0xFFFFFF).toString(16).padStart(6, "0");
+
+function buttons() {
+  return `<div class="btns">
+    ${code ? `<a class="btn primary" href="crease://f/${code}">Open in Crease</a>` : ""}
+    <a class="btn outline" href="${DOWNLOAD}">Download Crease (Android)</a>
+  </div>`;
+}
+
+function teamRows(s) {
+  return (s.teams || []).map((t, i) => `
+    <div class="row"><div class="badge" style="background:${color(t.color)}">${esc((t.short || "").slice(0, 3))}</div>
+    <div class="team ${s.winner === i ? "win" : ""}">${esc(t.name)}</div><div class="score ${s.winner === i ? "win" : ""}">${esc(t.score)}</div></div>`).join("");
+}
+
+function ball(l) {
+  const cls = l.includes("W") ? "w" : l === "4" ? "f" : l === "6" ? "s" : l === "•" ? "dot" : /[a-z]/.test(l) ? "x" : "";
+  return `<div class="b ${cls}">${esc(l)}</div>`;
+}
+
+function matchCard(s, link) {
+  const isLive = s.status === "live";
+  return `<div class="card" ${link ? `onclick="location.href='${link}'" style="cursor:pointer"` : ""}>
+    <div class="muted">${isLive ? '<span class="live">LIVE</span>' : ""}${esc([s.stage && s.stage !== "League" ? s.stage : "", s.format].filter(Boolean).join(" · "))}</div>
+    ${teamRows(s)}
+    <div class="line ${isLive ? "live-c" : "done-c"}">${esc(s.line)}</div>
+  </div>`;
+}
+
+function liveView(s) {
+  const bat = s.teams && s.batting >= 0 ? s.teams[s.batting] : null;
+  let h = "";
+  if (s.status === "live" && bat) {
+    h += `<div class="hero" style="background:linear-gradient(135deg, ${color(bat.color)}, #00000066), ${color(bat.color)}">
+      <div style="font-weight:600">${esc(bat.name)}</div>
+      <div><span class="big">${esc(s.score)}</span> <span style="font-size:20px;opacity:.85">(${esc(s.overs)})</span></div>
+      <div class="stats"><div><small>CRR</small><b>${esc(s.crr)}</b></div>${s.rrr ? `<div><small>RRR</small><b>${esc(s.rrr)}</b></div>` : ""}${s.target ? `<div><small>Target</small><b>${s.target}</b></div>` : ""}</div>
+      <div style="margin-top:8px;font-weight:600">${esc(s.line)}</div>
+    </div>`;
+    if ((s.bat || []).length) h += `<div class="card"><table><tr><th>Batter</th><th>R</th><th>B</th></tr>
+      ${s.bat.map(b => `<tr><td><b>${esc(b.n)}</b>${b.s ? ' <span style="color:var(--ball)">●</span>' : ""}</td><td class="n"><b>${b.r}</b></td><td class="n">${b.b}</td></tr>`).join("")}</table>
+      ${s.bowl ? `<div class="muted" style="margin-top:8px">Bowling: <b style="color:var(--ink)">${esc(s.bowl)}</b> ${esc(s.bowlFig)}</div>` : ""}
+      ${(s.over || []).length ? `<div class="balls">${s.over.map(ball).join("")}</div>` : ""}</div>`;
+  }
+  h += matchCard(s);
+  return h;
+}
+
+async function showMatch(lid, mid) {
+  const render = async () => {
+    try {
+      const m = await get(`crease_leagues/${lid}/matches/${mid}`);
+      const s = m.summary || {};
+      document.getElementById("sub").textContent = [s.league, s.title].filter(Boolean).join(" · ");
+      document.title = `${s.title || "Match"} · Crease`;
+      app.innerHTML = liveView(s) + buttons() + `<p class="muted">${s.status === "live" ? "Updates automatically every few seconds." : ""} Get ball-by-ball details, the full scorecard and charts in the app.</p>`;
+      return s.status === "live";
+    } catch (e) { app.innerHTML = `<div class="card">Couldn't load this match.</div>` + buttons(); return false; }
+  };
+  if (await render()) setInterval(render, 8000);
+}
+
+async function showLeague(lid) {
+  const render = async () => {
+    try {
+      const l = await get(`crease_leagues/${lid}`);
+      document.getElementById("sub").textContent = l.name || "League";
+      document.title = `${l.name || "League"} · Crease`;
+      const r = await fetch(`${BASE}/crease_leagues/${lid}:runQuery`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ structuredQuery: {
+          from: [{ collectionId: "matches" }],
+          select: { fields: [{ fieldPath: "summary" }, { fieldPath: "status" }, { fieldPath: "updatedAt" }, { fieldPath: "code" }] },
+          orderBy: [{ field: { fieldPath: "updatedAt" }, direction: "DESCENDING" }], limit: 30 } }),
+      });
+      const rows = (await r.json()).filter(x => x.document).map(x => obj(x.document.fields || {}));
+      const live = rows.filter(m => m.status === "live"), done = rows.filter(m => m.status === "done");
+      let h = "";
+      if (live.length) h += `<h2>Live</h2>` + live.map(m => matchCard(m.summary || {}, m.code ? `?c=${m.code}` : null)).join("");
+      if (done.length) h += `<h2>Results</h2>` + done.slice(0, 12).map(m => matchCard(m.summary || {}, m.code ? `?c=${m.code}` : null)).join("");
+      if (!h) h = `<div class="card">No matches yet.</div>`;
+      app.innerHTML = h + buttons() + `<p class="muted">The points table, fixtures and leaderboards are in the app. Follow code: <b>${esc(code)}</b></p>`;
+      return live.length > 0;
+    } catch (e) { app.innerHTML = `<div class="card">Couldn't load this league.</div>` + buttons(); return false; }
+  };
+  await render();
+  setInterval(render, 15000);
+}
+
+function landing(msg) {
+  app.innerHTML = `${msg ? `<div class="card">${esc(msg)}</div>` : ""}
+    <div class="card"><b>Follow a league or match</b><p class="muted">Enter the 6-letter code you were given.</p>
+    <form onsubmit="location.search='?c='+this.c.value; return false"><input name="c" maxlength="8" placeholder="K7Q2MX" autocomplete="off"></form></div>
+    <div class="card"><b>Score your own matches</b><p class="muted">Crease is a free cricket scoring app for leagues: ball-by-ball scoring, points tables, live followers, stats and charts.</p></div>` + buttons();
+}
+
+(async () => {
+  if (code.length < 6) return landing();
+  try {
+    const c = await get(`crease_codes/${code}`);
+    if (c.type === "invite") return landing("That's a scorer invite. Open it in the Crease app: tap Enter a code.");
+    if (c.mid) return showMatch(c.lid, c.mid);
+    return showLeague(c.lid);
+  } catch (e) { landing(e.message === "notfound" ? "No league or match has that code." : "Couldn't reach the scores right now."); }
+})();
+</script>
+</body>
+</html>

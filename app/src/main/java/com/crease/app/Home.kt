@@ -163,15 +163,20 @@ fun HomeScreen(vm: AppVm) {
                 item { SectionLabel("Scoring handed to you") }
                 items(vm.inbox, key = { "h" + it.id }) { h ->
                     CardBox(Modifier.padding(vertical = 4.dp)) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.SwapHoriz, null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(h.title, style = MaterialTheme.typography.titleMedium)
-                                Text("${h.fromName} wants you to take over the scoring", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.SwapHoriz, null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(h.title, style = MaterialTheme.typography.titleMedium)
+                                    Text("${h.fromName} wants you to take over the scoring", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
-                            TextButton(onClick = { vm.declineHandover(h) }) { Text("Decline") }
-                            Button(onClick = { vm.acceptHandover(h) }) { Text("Accept") }
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { vm.declineHandover(h) }) { Text("Decline") }
+                                Spacer(Modifier.width(8.dp))
+                                Button(onClick = { vm.acceptHandover(h) }) { Text("Accept") }
+                            }
                         }
                     }
                 }
