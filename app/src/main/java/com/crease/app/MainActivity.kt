@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
                     AnimatedVisibility(
                         visible = splash,
                         enter = fadeIn(snap()),
-                        exit = fadeOut(tween(420)) + scaleOut(tween(420), targetScale = 1.08f),
+                        exit = fadeOut(tween(200)),
                     ) {
                         SplashScreen { splash = false }
                     }

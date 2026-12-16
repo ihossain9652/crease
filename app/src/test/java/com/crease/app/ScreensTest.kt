@@ -118,7 +118,9 @@ class ScreensTest {
     }
 
     @Test fun splash() {
-        captureRoboImage("$out/00_splash.png") { CreaseTheme { SplashScreen(still = true) {} } }
+        for (ms in listOf(0, 300, 520, 700, 950, 1250, 1550, 1750)) {
+            captureRoboImage("$out/00_splash_${ms.toString().padStart(4, '0')}.png") { CreaseTheme { SplashScreen(frameMs = ms.toFloat()) {} } }
+        }
     }
 
     @Test fun home() {

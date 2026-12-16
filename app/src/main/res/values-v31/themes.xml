@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- System splash is plain pitch green; the in-app animation takes over from there. -->
+    <!-- System splash shows the launcher icon on pitch green; the in-app animation starts from that exact frame. -->
     <style name="Theme.Crease" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/ic_bg</item>
         <item name="android:windowSplashScreenBackground">@color/ic_bg</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
     </style>
 </resources>
