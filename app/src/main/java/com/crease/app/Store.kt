@@ -331,14 +331,19 @@ class AppVm @JvmOverloads constructor(app: Application, private val online: Bool
             rules = Presets[0].rules, format = Presets[0].name)
         leagueDocs = leagueDocs + (lid to l)
         if (d == null) { myLeagueIds = myLeagueIds + lid; onDone(lid); return }
+        // Two steps: the invite code's rule checks that you're the league's admin,
+        // which it can only see once the league itself exists.
         val invite = genCode(8)
         d.batch().apply {
             set(d.collection("crease_leagues").document(lid), leagueMap(l))
             set(d.collection("crease_codes").document(l.code), mapOf("lid" to lid, "type" to "league"))
-            set(d.collection("crease_leagues").document(lid).collection("private").document("invite"), mapOf("code" to invite))
-            set(d.collection("crease_codes").document(invite), mapOf("lid" to lid, "type" to "invite"))
             set(d.collection("crease_users").document(me), mapOf("leagues" to FieldValue.arrayUnion(lid)), SetOptions.merge())
-        }.commit().addOnFailureListener(::fail)
+        }.commit().addOnSuccessListener {
+            d.batch().apply {
+                set(d.collection("crease_leagues").document(lid).collection("private").document("invite"), mapOf("code" to invite))
+                set(d.collection("crease_codes").document(invite), mapOf("lid" to lid, "type" to "invite"))
+            }.commit().addOnFailureListener(::fail)
+        }.addOnFailureListener { e -> leagueDocs = leagueDocs - lid; fail(e) }
         onDone(lid)
     }
 
