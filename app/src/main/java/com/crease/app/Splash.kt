@@ -175,7 +175,7 @@ fun SplashScreen(frameMs: Float? = null, onDone: () -> Unit) {
             }
 
             // name: each letter pops up as the crease line reaches it
-            if (write > 0f) letters(word, paint, textL, c.y + paint.textSize * 0.36f, lineR, lockAlpha)
+            if (write > 0f) letters(word, paint, textL, c.y + paint.textSize * 0.36f, lerp(iconR, textL + textW + paint.textSize, write), lockAlpha)
         }
     }
 }
