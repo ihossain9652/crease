@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -135,16 +137,14 @@ fun SplashScreen(still: Boolean = false, onDone: () -> Unit) {
                     val c = o(x, y)
                     drawCircle(BallRed, 9f * u, c)
                     rotate(degrees = (1f - t) * -540f, pivot = c) {
-                        drawArc(
-                            Stump, startAngle = 135f, sweepAngle = 90f, useCenter = false,
-                            topLeft = Offset(c.x - 3f * u - 11f * u, c.y - 11f * u), size = Size(22f * u, 22f * u),
-                            style = Stroke(1.3f * u, cap = StrokeCap.Round),
-                        )
-                        drawArc(
-                            Stump, startAngle = -45f, sweepAngle = 90f, useCenter = false,
-                            topLeft = Offset(c.x + 3f * u - 11f * u, c.y - 11f * u), size = Size(22f * u, 22f * u),
-                            style = Stroke(1.3f * u, cap = StrokeCap.Round),
-                        )
+                        // seams: the same two curves as the icon, relative to the ball centre
+                        for (side in listOf(-1f, 1f)) {
+                            val p = Path().apply {
+                                moveTo(c.x + side * 5.5f * u, c.y - 6.5f * u)
+                                quadraticTo(c.x, c.y, c.x + side * 5.5f * u, c.y + 6.5f * u)
+                            }
+                            drawPath(p, Stump, style = Stroke(1.2f * u, cap = StrokeCap.Round))
+                        }
                     }
                     // landing ripple
                     val r = ring.value
@@ -153,11 +153,10 @@ fun SplashScreen(still: Boolean = false, onDone: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
             Text(
                 "Crease",
                 color = Color.White, fontSize = 46.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp,
-                modifier = Modifier.graphicsLayer {
+                modifier = Modifier.offset(y = (-34).dp).graphicsLayer {
                     alpha = word.value.coerceIn(0f, 1f)
                     translationY = (1f - word.value) * 40.dp.toPx()
                 },
@@ -165,7 +164,7 @@ fun SplashScreen(still: Boolean = false, onDone: () -> Unit) {
             Text(
                 "Every ball counts",
                 color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp, letterSpacing = 2.sp,
-                modifier = Modifier.graphicsLayer { alpha = tag.value },
+                modifier = Modifier.offset(y = (-34).dp).graphicsLayer { alpha = tag.value },
             )
         }
     }
