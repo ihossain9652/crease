@@ -7,6 +7,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -31,24 +43,34 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             CreaseTheme {
-                BackHandler(enabled = vm.stack.size > 1) { vm.back() }
-                val depth = vm.stack.size
-                AnimatedContent(
-                    targetState = vm.screen to depth,
-                    transitionSpec = {
-                        val forward = targetState.second >= initialState.second
-                        (slideInHorizontally { if (forward) it / 4 else -it / 4 } + fadeIn()) togetherWith
-                            (slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
-                    },
-                    label = "nav",
-                ) { (s, _) ->
-                    when (s) {
-                        Screen.Home -> HomeScreen(vm)
-                        Screen.NewMatch -> NewMatchScreen(vm)
-                        is Screen.Score -> ScoringScreen(vm, s.id)
-                        is Screen.Card -> ScorecardScreen(vm, s.id)
-                        is Screen.TeamEdit -> TeamEditScreen(vm, s.id)
-                        is Screen.PlayerView -> PlayerScreen(vm, s.id)
+                var splash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    BackHandler(enabled = vm.stack.size > 1) { vm.back() }
+                    val depth = vm.stack.size
+                    AnimatedContent(
+                        targetState = vm.screen to depth,
+                        transitionSpec = {
+                            val forward = targetState.second >= initialState.second
+                            (slideInHorizontally { if (forward) it / 4 else -it / 4 } + fadeIn()) togetherWith
+                                (slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
+                        },
+                        label = "nav",
+                    ) { (s, _) ->
+                        when (s) {
+                            Screen.Home -> HomeScreen(vm)
+                            Screen.NewMatch -> NewMatchScreen(vm)
+                            is Screen.Score -> ScoringScreen(vm, s.id)
+                            is Screen.Card -> ScorecardScreen(vm, s.id)
+                            is Screen.TeamEdit -> TeamEditScreen(vm, s.id)
+                            is Screen.PlayerView -> PlayerScreen(vm, s.id)
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = splash,
+                        enter = fadeIn(snap()),
+                        exit = fadeOut(tween(420)) + scaleOut(tween(420), targetScale = 1.08f),
+                    ) {
+                        SplashScreen { splash = false }
                     }
                 }
             }

@@ -4,6 +4,6 @@
     <color name="ground">#FFF6F3EA</color>
     <color name="ic_bg">#FF0F5132</color>
     <style name="Theme.Crease" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:windowBackground">@color/ic_bg</item>
     </style>
 </resources>

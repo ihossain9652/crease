@@ -117,6 +117,10 @@ class ScreensTest {
         }
     }
 
+    @Test fun splash() {
+        captureRoboImage("$out/00_splash.png") { CreaseTheme { SplashScreen(still = true) {} } }
+    }
+
     @Test fun home() {
         val d = seed()
         captureRoboImage("$out/01_home_matches.png") { CreaseTheme { HomeScreen(d.vm) } }
