@@ -105,7 +105,7 @@ class AppVm @JvmOverloads constructor(app: Application, private val online: Bool
     val signedIn get() = uid != null
     val isAdmin get() = !cloud || (uid != null && league?.admins?.contains(uid) == true)
     val isScorer get() = isAdmin || (uid != null && scorers.any { it.uid == uid })
-    fun canScore(m: StoredMatch) = !cloud || (uid != null && m.meta.scorer == uid)
+    fun canScore(m: StoredMatch) = uid != null && (m.meta.scorer == uid || (!cloud && m.meta.scorer == null))
     fun role(l: LeagueDoc): String? = when {
         l.personal && uid != null && uid in l.admins -> "Mine"
         uid != null && uid in l.admins -> "Admin"
@@ -712,6 +712,7 @@ class AppVm @JvmOverloads constructor(app: Application, private val online: Bool
     fun seedLive(c: LiveCard) { liveByLeague = liveByLeague + (c.lid to (liveByLeague[c.lid].orEmpty() + c)) }
     fun seedInbox(h: Handover) { inbox = inbox + h }
     fun seedScorer(s: Scorer) { scorers = scorers + s }
+    fun seedMeta(id: String, f: (MatchMeta) -> MatchMeta) { matches = matches.map { if (it.id == id) it.copy(meta = f(it.meta)) else it } }
 
     companion object {
         fun newId() = UUID.randomUUID().toString().replace("-", "").take(16)

@@ -3,12 +3,6 @@ package com.crease.app
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.crease.app.engine.Ev
@@ -33,35 +27,52 @@ class ScreensTest {
 
     private val out = "build/shots"
 
-    private class Seeded(val vm: AppVm, val done: String, val live: String, val brk: String)
+    private class Seeded(val vm: AppVm, val done: String, val live: String, val fixture: String)
 
     private fun seed(): Seeded {
-        val vm = AppVm(ApplicationProvider.getApplicationContext<Application>())
-        val a = listOf("Ibrahim Hossain", "Tamim Iqbal", "Rahim Khan", "Sakib Ahmed", "Liton Das", "Mahmud Ali", "Mehidy Hasan", "Taskin Ahmed", "Rubel Hossain", "Mustafiz Rahman", "Shoriful Islam")
-        val b = listOf("Arjun Patel", "Dev Sharma", "Ravi Kumar", "Karan Mehta", "Vikram Singh", "Nikhil Rao", "Sanjay Iyer", "Rohan Das", "Aman Gill", "Faisal Khan", "Zubair Ahmed")
-        val pa = a.mapIndexed { i, n -> vm.addPlayer(n, if (i < 5) "Batter" else if (i < 7) "All-rounder" else "Bowler", if (i % 3 == 1) "LHB" else "RHB") }
-        val pb = b.mapIndexed { i, n -> vm.addPlayer(n, if (i == 2) "Keeper" else if (i < 5) "Batter" else "Bowler") }
-        val ta = Team("t1", "Arlington Strikers", "ARL", 0xFF0F5132, pa.map { it.id })
-        val tb = Team("t2", "Dallas Dynamos", "DAL", 0xFF1D4E89, pb.map { it.id })
-        vm.saveTeam(ta); vm.saveTeam(tb)
-        vm.saveTeam(Team("t3", "Irving Royals", "IRV", 0xFFB5179E, emptyList()))
+        val vm = AppVm(ApplicationProvider.getApplicationContext<Application>(), online = false)
+        val apl = LeagueDoc("L1", "Arlington Premier League", "APL", 0xFF1D4E89, "league", "K7Q2MX", listOf("local"), mapOf("local" to "You"), "local", 0)
+        vm.seedLeague(LeagueDoc("p_local", "My matches", "ME", 0xFF0F5132, "personal", "P2W3XZ", listOf("local"), emptyMap(), "local", 0))
+        vm.seedLeague(apl)
+        vm.seedScorer(Scorer("u2", "Tamim Iqbal", "tamim@example.com"))
+        vm.seedScorer(Scorer("u3", "Rahim Khan", "rahim@example.com"))
 
-        fun mk(title: String, at: Long, r: Rules = Rules(overs = 20, maxBowlerOvers = 4), fmt: String = "T20"): String {
-            val setup = MatchSetup(
-                AppVm.newId(), title, at,
-                listOf(TeamSnap(ta.id, ta.name, ta.short, ta.color, ta.players), TeamSnap(tb.id, tb.name, tb.short, tb.color, tb.players)),
-                r, 0, true, "UTA Fields", fmt,
-            )
-            return vm.createMatch(setup)
+        val names = listOf(
+            listOf("Ibrahim Hossain", "Tamim Iqbal", "Rahim Khan", "Sakib Ahmed", "Liton Das", "Mahmud Ali", "Mehidy Hasan", "Taskin Ahmed", "Rubel Hossain", "Mustafiz Rahman", "Shoriful Islam"),
+            listOf("Arjun Patel", "Dev Sharma", "Ravi Kumar", "Karan Mehta", "Vikram Singh", "Nikhil Rao", "Sanjay Iyer", "Rohan Das", "Aman Gill", "Faisal Khan", "Zubair Ahmed"),
+            listOf("Omar Farooq", "Bilal Asif", "Hasan Ali", "Imad Wasim", "Junaid Khan", "Kamran Akmal", "Nasir Jamshed", "Sohail Tanvir", "Umar Gul", "Wahab Riaz", "Yasir Shah"),
+            listOf("Chris Lynn", "Dan Christian", "Ben Cutting", "Jake Weather", "Mark Steketee", "Nathan Ellis", "Riley Meredith", "Sam Heazlett", "Tom Rogers", "Wes Agar", "Zak Evans"),
+        )
+        val teamDefs = listOf(Triple("Arlington Strikers", "ARL", 0xFF0F5132), Triple("Dallas Dynamos", "DAL", 0xFF1D4E89), Triple("Irving Royals", "IRV", 0xFFB5179E), Triple("Fort Worth Titans", "FTW", 0xFFF77F00))
+        val teams = teamDefs.mapIndexed { i, (n, s, c) ->
+            val ps = names[i].mapIndexed { k, nm -> vm.addPlayer(nm, if (k < 5) "Batter" else if (k < 7) "All-rounder" else "Bowler", if (k % 3 == 1) "LHB" else "RHB") }
+            Team("t$i", n, s, c, ps.map { it.id }).also { vm.saveTeam(it) }
         }
+        vm.players.values.first { it.name == "Liton Das" }.let { vm.updatePlayer(it.copy(claimRequest = "u9", claimName = "Liton D.")) }
+        vm.players.values.first { it.name == "Tamim Iqbal" }.let { vm.updatePlayer(it.copy(claimedBy = "u2", claimName = "Tamim Iqbal")) }
 
-        val done = mk("League match 4", 1765500000000L)
-        play(vm, done, seed = 7, stopAfterBalls = Int.MAX_VALUE)
-        val live = mk("League match 5", 1765800000000L)
-        play(vm, live, seed = 11, stopAfterBalls = 120 + 75)
-        val brk = mk("Friendly", 1765850000000L, Rules(overs = 8, maxBowlerOvers = 2, lastManBats = true), "Tape ball")
-        play(vm, brk, seed = 3, stopAfterBalls = 48)
-        return Seeded(vm, done, live, brk)
+        vm.generateLeague(teams.map { it.id }, double = false, groups = 1, replace = true)
+        val fixtures = vm.matches.filter { it.setup == null }.sortedWith(compareBy({ it.meta.round }, { it.meta.order }))
+        fun start(f: StoredMatch, at: Long, seed: Int, stop: Int): String {
+            val a = vm.team(f.meta.teamA)!!; val b = vm.team(f.meta.teamB)!!
+            val setup = MatchSetup(f.id, "${a.name} vs ${b.name}", at, listOf(TeamSnap(a.id, a.name, a.short, a.color, a.players), TeamSnap(b.id, b.name, b.short, b.color, b.players)),
+                Rules(overs = 20, maxBowlerOvers = 4), 0, true, "UTA Fields", "T20")
+            val id = vm.startMatch(setup, f.id, "League")
+            play(vm, id, seed, stop)
+            return id
+        }
+        val done = start(fixtures[0], 1765500000000L, 7, Int.MAX_VALUE)
+        start(fixtures[1], 1765510000000L, 3, Int.MAX_VALUE)
+        start(fixtures[2], 1765600000000L, 21, Int.MAX_VALUE)
+        val live = start(fixtures[3], 1765800000000L, 11, 120 + 75)
+        val fixture = fixtures[4].id
+
+        vm.seedLive(LiveCard("L1", live, vm.summary(vm.match(live)!!)))
+        vm.seedLeague(LeagueDoc("L2", "Houston Tape Ball Cup", "HTB", 0xFFD62828, "league", "H8T6BC", listOf("x"), emptyMap(), "x", 0), mine = false)
+        vm.seedFollow(Follow("H8T6BC", "L2", null, "Houston Tape Ball Cup"))
+        vm.seedInbox(Handover("h1", "L1", live, "u3", "Rahim Khan", "Irving Royals vs Fort Worth Titans", 0))
+        vm.seedLeague(apl)
+        return Seeded(vm, done, live, fixture)
     }
 
     /** Deterministic pretend match driven through the same events the UI creates. */
@@ -70,7 +81,7 @@ class ScreensTest {
         var balls = 0
         var guard = 0
         while (guard++ < 2000) {
-            val s = vm.state(vm.match(id)!!)
+            val s = vm.state(vm.match(id)!!)!!
             when (s.phase) {
                 Phase.OVER -> return
                 Phase.NEED_INNINGS -> {
@@ -104,10 +115,8 @@ class ScreensTest {
                         else -> {
                             val kinds = if (inn.freeHit) listOf(HowOut.RUN_OUT) else listOf(HowOut.CAUGHT, HowOut.BOWLED, HowOut.CAUGHT, HowOut.LBW, HowOut.RUN_OUT, HowOut.STUMPED)
                             val k = kinds[rnd.nextInt(kinds.size)]
-                            Ev(
-                                EvType.BALL, out = k, outBatter = inn.striker,
-                                fielder = when (k) { HowOut.CAUGHT, HowOut.RUN_OUT -> fielders[rnd.nextInt(fielders.size)]; HowOut.STUMPED -> fielders[2]; else -> null },
-                            )
+                            Ev(EvType.BALL, out = k, outBatter = inn.striker,
+                                fielder = when (k) { HowOut.CAUGHT, HowOut.RUN_OUT -> fielders[rnd.nextInt(fielders.size)]; HowOut.STUMPED -> fielders[2]; else -> null })
                         }
                     }
                     vm.addEvent(id, e)
@@ -118,102 +127,52 @@ class ScreensTest {
     }
 
     @Test fun splash() {
-        for (ms in listOf(0, 300, 520, 700, 950, 1250, 1550, 1750)) {
-            captureRoboImage("$out/00_splash_${ms.toString().padStart(4, '0')}.png") { CreaseTheme { SplashScreen(frameMs = ms.toFloat()) {} } }
-        }
+        for (ms in listOf(520, 1750)) captureRoboImage("$out/00_splash_$ms.png") { CreaseTheme { SplashScreen(frameMs = ms.toFloat()) {} } }
     }
 
-    @Test fun home() {
-        val d = seed()
-        captureRoboImage("$out/01_home_matches.png") { CreaseTheme { HomeScreen(d.vm) } }
-    }
+    @Config(qualifiers = "w400dp-h1300dp-xxhdpi")
+    @Test fun home() { val d = seed(); captureRoboImage("$out/01_home.png") { CreaseTheme { HomeScreen(d.vm) } } }
 
-    @Test fun scoring() {
-        val d = seed()
-        captureRoboImage("$out/02_scoring_live.png") { CreaseTheme { ScoringScreen(d.vm, d.live) } }
-    }
+    @Config(qualifiers = "w400dp-h1300dp-xxhdpi")
+    @Test fun leagueMatches() { val d = seed(); d.vm.leagueTab = 0; captureRoboImage("$out/02_league_matches.png") { CreaseTheme { LeagueScreen(d.vm, "L1") } } }
 
-    @Config(qualifiers = "w400dp-h860dp-night-xxhdpi")
-    @Test fun scoringDark() {
-        val d = seed()
-        captureRoboImage("$out/03_scoring_dark.png") { CreaseTheme { ScoringScreen(d.vm, d.live) } }
-    }
+    @Test fun leagueTable() { val d = seed(); d.vm.leagueTab = 1; captureRoboImage("$out/03_league_table.png") { CreaseTheme { LeagueScreen(d.vm, "L1") } } }
 
-    @Test fun inningsBreak() {
-        val d = seed()
-        captureRoboImage("$out/04_innings_break.png") { CreaseTheme { ScoringScreen(d.vm, d.brk) } }
-    }
+    @Config(qualifiers = "w400dp-h1500dp-xxhdpi")
+    @Test fun leagueStats() { val d = seed(); d.vm.leagueTab = 2; captureRoboImage("$out/04_league_stats.png") { CreaseTheme { LeagueScreen(d.vm, "L1") } } }
 
-    @Test fun result() {
-        val d = seed()
-        captureRoboImage("$out/05_result.png") { CreaseTheme { ScoringScreen(d.vm, d.done) } }
-    }
+    @Test fun leaguePlayers() { val d = seed(); d.vm.leagueTab = 4; captureRoboImage("$out/05_league_players.png") { CreaseTheme { LeagueScreen(d.vm, "L1") } } }
 
-    @Config(qualifiers = "w400dp-h2200dp-xxhdpi")
-    @Test fun scorecard() {
+    @Test fun scoring() { val d = seed(); captureRoboImage("$out/06_scoring.png") { CreaseTheme { ScoringScreen(d.vm, d.live) } } }
+
+    @Test fun watching() {
         val d = seed()
-        captureRoboImage("$out/06_scorecard.png") { CreaseTheme { ScorecardScreen(d.vm, d.done) } }
+        d.vm.seedMeta(d.live) { it.copy(scorer = "u3", scorerName = "Rahim Khan") }
+        captureRoboImage("$out/07_watching.png") { CreaseTheme { ScoringScreen(d.vm, d.live) } }
     }
 
     @Config(qualifiers = "w400dp-h2000dp-xxhdpi")
-    @Test fun charts() {
-        val d = seed()
-        val s = d.vm.state(d.vm.match(d.done)!!)
-        captureRoboImage("$out/07_charts.png") {
-            CreaseTheme { Surface(color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(16.dp)) { ChartsTab(d.vm, s) } } }
-        }
-    }
+    @Test fun settings() { val d = seed(); captureRoboImage("$out/08_league_settings.png") { CreaseTheme { LeagueSettingsScreen(d.vm) } } }
 
-    @Test fun teamsAndPlayers() {
-        val d = seed()
-        d.vm.homeTab = 1
-        captureRoboImage("$out/08_teams.png") { CreaseTheme { HomeScreen(d.vm) } }
-    }
+    @Test fun fixtures() { val d = seed(); captureRoboImage("$out/09_fixtures.png") { CreaseTheme { FixturesScreen(d.vm) } } }
 
-    @Test fun players() {
-        val d = seed()
-        d.vm.homeTab = 2
-        captureRoboImage("$out/09_players.png") { CreaseTheme { HomeScreen(d.vm) } }
-    }
+    @Test fun account() { val d = seed(); captureRoboImage("$out/10_account.png") { CreaseTheme { AccountScreen(d.vm) } } }
+
+    @Test fun newMatchFixture() { val d = seed(); captureRoboImage("$out/11_new_match_fixture.png") { CreaseTheme { NewMatchScreen(d.vm, d.fixture) } } }
 
     @Config(qualifiers = "w400dp-h1500dp-xxhdpi")
-    @Test fun player() {
+    @Test fun playerClaim() {
         val d = seed()
-        val top = d.vm.players.values.first { it.name == "Tamim Iqbal" }
-        captureRoboImage("$out/10_player.png") { CreaseTheme { PlayerScreen(d.vm, top.id) } }
+        val p = d.vm.players.values.first { it.name == "Liton Das" }
+        captureRoboImage("$out/12_player_claim.png") { CreaseTheme { PlayerScreen(d.vm, p.id) } }
     }
 
-    @Test fun newMatchTeams() {
-        val d = seed()
-        val dr = d.vm.draft()
-        dr.teamIds = listOf("t1", "t2")
-        dr.squads = listOf(d.vm.team("t1")!!.players, d.vm.team("t2")!!.players.take(9))
-        captureRoboImage("$out/11_new_match_teams.png") { CreaseTheme { NewMatchScreen(d.vm) } }
-    }
-
-    @Config(qualifiers = "w400dp-h1400dp-xxhdpi")
-    @Test fun newMatchRules() {
-        val d = seed()
-        val dr = d.vm.draft()
-        dr.teamIds = listOf("t1", "t2")
-        dr.squads = listOf(d.vm.team("t1")!!.players, d.vm.team("t2")!!.players)
-        dr.step = 1
-        dr.preset = Presets[3]; dr.rules = Presets[3].rules
-        captureRoboImage("$out/12_new_match_rules.png") { CreaseTheme { NewMatchScreen(d.vm) } }
-    }
-
-    @Test fun newMatchToss() {
-        val d = seed()
-        val dr = d.vm.draft()
-        dr.teamIds = listOf("t1", "t2")
-        dr.squads = listOf(d.vm.team("t1")!!.players, d.vm.team("t2")!!.players)
-        dr.step = 2
-        captureRoboImage("$out/13_new_match_toss.png") { CreaseTheme { NewMatchScreen(d.vm) } }
-    }
+    @Config(qualifiers = "w400dp-h2200dp-xxhdpi")
+    @Test fun scorecard() { val d = seed(); captureRoboImage("$out/13_scorecard.png") { CreaseTheme { ScorecardScreen(d.vm, d.done) } } }
 
     @Test fun shareCard() {
         val d = seed()
-        val s = d.vm.state(d.vm.match(d.done)!!)
+        val s = d.vm.state(d.vm.match(d.done)!!)!!
         val p = CardPainter(d.vm, s)
         val h = p.draw(null)
         val bmp = Bitmap.createBitmap(p.width, h, Bitmap.Config.ARGB_8888)
