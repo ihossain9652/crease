@@ -306,7 +306,7 @@ class AppVm @JvmOverloads constructor(app: Application, private val online: Bool
     }
 
     private fun sortMatches(l: List<StoredMatch>) =
-        l.sortedWith(compareByDescending<StoredMatch> { it.setup?.createdAt ?: 0 }.thenBy { it.meta.round }.thenBy { it.meta.order })
+        l.sortedWith(compareByDescending<StoredMatch> { it.setup?.createdAt ?: 0L }.thenBy { it.meta.round }.thenBy { it.meta.order })
 
     fun closeLeague() {
         leagueRegs.forEach { it.remove() }; leagueRegs.clear()
