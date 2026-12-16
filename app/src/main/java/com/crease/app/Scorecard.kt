@@ -55,8 +55,12 @@ import com.crease.app.engine.f2
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScorecardScreen(vm: AppVm, id: String) {
-    val m = vm.match(id) ?: run { LaunchedEffect(Unit) { vm.back() }; return }
-    val s = vm.state(m)
+    val m = vm.match(id)
+    if (m == null) {
+        if (vm.leagueLoaded) LaunchedEffect(Unit) { vm.back() } else Loading()
+        return
+    }
+    val s = vm.state(m) ?: run { LaunchedEffect(Unit) { vm.back() }; return }
     val ctx = LocalContext.current
     var tab by remember { mutableStateOf(maxOf(0, s.innings.size - 1)) }
     var menu by remember { mutableStateOf(false) }
@@ -65,8 +69,8 @@ fun ScorecardScreen(vm: AppVm, id: String) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Bar(m.setup.title, { vm.back() }, sub = dateText(m.setup.createdAt) + if (m.setup.venue.isNotBlank()) " · ${m.setup.venue}" else "") {
-                if (s.phase != Phase.OVER) TextButton(onClick = { if (vm.stack.dropLast(1).lastOrNull() == Screen.Score(id)) vm.back() else vm.replace(Screen.Score(id)) }) { Text("Score") }
+            Bar(s.setup.title, { vm.back() }, sub = dateText(s.setup.createdAt) + if (s.setup.venue.isNotBlank()) " · ${s.setup.venue}" else "") {
+                if (s.phase != Phase.OVER) TextButton(onClick = { if (vm.stack.dropLast(1).lastOrNull() == Screen.Score(id)) vm.back() else vm.replace(Screen.Score(id)) }) { Text(if (vm.canScore(m)) "Score" else "Live") }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Default.Share, "Share") }
                     DropdownMenu(menu, { menu = false }) {

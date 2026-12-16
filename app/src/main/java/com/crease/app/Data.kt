@@ -16,6 +16,9 @@ data class Player(
     val role: String = "",       // Batter, Bowler, All-rounder, Keeper
     val batHand: String = "RHB",
     val bowlStyle: String = "",
+    val claimedBy: String? = null,     // uid of the signed-in user this player belongs to
+    val claimRequest: String? = null,  // uid asking to claim, waiting for an admin
+    val claimName: String? = null,
 )
 
 data class Team(
@@ -24,9 +27,52 @@ data class Team(
     val short: String,
     val color: Long,
     val players: List<String>,
+    val group: String? = null,
 )
 
-data class StoredMatch(val setup: MatchSetup, val events: List<Ev>)
+/** Fixture / scheduling and cloud bookkeeping for a match. */
+data class MatchMeta(
+    val status: String = "live",          // scheduled, live, done
+    val stage: String = "",               // "", "League", "Group A", "Semi-final 1", "Final" …
+    val round: Int = 0,
+    val order: Int = 0,
+    val teamA: String? = null,            // fixture sides before the match starts
+    val teamB: String? = null,
+    val labelA: String? = null,           // "Winner SF1" etc. while a playoff slot is unknown
+    val labelB: String? = null,
+    val scorer: String? = null,
+    val scorerName: String? = null,
+    val handoverTo: String? = null,
+    val code: String? = null,
+    val updatedAt: Long = 0,
+)
+
+/** A match: [setup] is null while it's only a fixture. */
+data class StoredMatch(val id: String, val setup: MatchSetup?, val events: List<Ev>, val meta: MatchMeta = MatchMeta())
+
+data class LeagueDoc(
+    val id: String,
+    val name: String,
+    val short: String,
+    val color: Long,
+    val kind: String = "league",          // league | personal
+    val code: String = "",
+    val admins: List<String> = emptyList(),
+    val members: Map<String, String> = emptyMap(),   // uid -> display name (admins)
+    val createdBy: String = "",
+    val createdAt: Long = 0,
+    val points: com.crease.app.engine.PointsRule = com.crease.app.engine.PointsRule(),
+    val rules: Rules = Rules(),
+    val format: String = "T20",
+) {
+    val personal get() = kind == "personal"
+}
+
+data class Scorer(val uid: String, val name: String, val email: String = "")
+
+data class Follow(val code: String, val lid: String, val mid: String?, val title: String)
+
+data class Handover(val id: String, val lid: String, val mid: String, val from: String, val fromName: String, val title: String, val at: Long)
 
 val TeamColors = listOf(
     0xFF0F5132, 0xFF1D4E89, 0xFFB5179E, 0xFFD62828, 0xFFF77F00, 0xFF6A4C93,
@@ -126,10 +172,11 @@ object Json {
         at = o.optLong("at", 0L),
     )
 
-    fun match(m: StoredMatch) = JSONObject().put("setup", setup(m.setup)).put("events", JSONArray(m.events.map { ev(it) }))
+    fun events(list: List<Ev>): String = JSONArray(list.map { ev(it) }).toString()
 
-    fun match(o: JSONObject): StoredMatch {
-        val a = o.getJSONArray("events")
-        return StoredMatch(setup(o.getJSONObject("setup")), (0 until a.length()).map { ev(a.getJSONObject(it)) })
+    fun events(text: String?): List<Ev> {
+        if (text.isNullOrBlank()) return emptyList()
+        val a = JSONArray(text)
+        return (0 until a.length()).map { ev(a.getJSONObject(it)) }
     }
 }

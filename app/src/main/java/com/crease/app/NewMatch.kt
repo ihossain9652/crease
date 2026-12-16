@@ -63,6 +63,9 @@ class NewMatchDraft {
     var venue by mutableStateOf("")
     var toss by mutableStateOf(0)
     var tossBat by mutableStateOf(true)
+    var fixtureId: String? = null
+    var leagueId: String? = null
+    var counts by mutableStateOf(true)
 }
 
 data class Preset(val name: String, val sub: String, val rules: Rules)
@@ -78,8 +81,28 @@ val Presets = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NewMatchScreen(vm: AppVm) {
-    val d = vm.draft()
+fun NewMatchScreen(vm: AppVm, fixtureId: String? = null) {
+    val fixture = fixtureId?.let { vm.match(it) }
+    val league = vm.league
+    val d = vm.draft().let { cur ->
+        if (cur.fixtureId == fixtureId && cur.leagueId == league?.id) cur
+        else NewMatchDraft().also { n ->
+            n.fixtureId = fixtureId; n.leagueId = league?.id
+            league?.let { l ->
+                n.preset = Presets.firstOrNull { it.name == l.format } ?: Presets.last()
+                n.rules = l.rules
+                n.counts = !l.personal
+            }
+            if (fixture != null) {
+                val a = vm.team(fixture.meta.teamA); val b = vm.team(fixture.meta.teamB)
+                n.teamIds = listOf(a?.id, b?.id)
+                n.squads = listOf(a?.players ?: emptyList(), (b?.players ?: emptyList()).filter { it !in (a?.players ?: emptyList()) })
+                n.title = "${a?.name ?: "?"} vs ${b?.name ?: "?"}" + if (fixture.meta.stage != "League" && fixture.meta.stage.isNotBlank()) " · ${fixture.meta.stage}" else ""
+            }
+            vm.draft = n
+        }
+    }
+    val locked = fixture != null
     var step by d::step
     var teamIds by d::teamIds
     var squads by d::squads
@@ -129,7 +152,12 @@ fun NewMatchScreen(vm: AppVm) {
                             teams = snaps, rules = rules, tossWinner = toss, tossBat = tossBat,
                             venue = venue.trim(), format = preset.name,
                         )
-                        val id = vm.createMatch(setup)
+                        val stage = when {
+                            fixture != null -> fixture.meta.stage
+                            league?.personal == true || !d.counts -> ""
+                            else -> "League"
+                        }
+                        val id = vm.startMatch(setup, fixtureId, stage)
                         vm.draft = null
                         vm.replace(Screen.Score(id))
                     }) { Text("Start match") }
@@ -143,14 +171,14 @@ fun NewMatchScreen(vm: AppVm) {
                     for (i in 0..1) {
                         val t = teams[i]
                         SectionLabel(if (i == 0) "Home team" else "Away team")
-                        CardBox(onClick = { pickTeam = i }) {
+                        CardBox(onClick = if (locked) null else ({ pickTeam = i })) {
                             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (t != null) {
                                     TeamBadge(t.short, t.color, 44.dp)
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(t.name, style = MaterialTheme.typography.titleMedium)
-                                        Text("${squads[i].size} in squad · tap to change team", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(if (locked) "${squads[i].size} in squad" else "${squads[i].size} in squad · tap to change team", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 } else {
                                     Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
@@ -209,6 +237,14 @@ fun NewMatchScreen(vm: AppVm) {
                         }
                     }
                     RulesEditor(rules) { rules = it }
+                    if (league != null && !league.personal && fixture == null) {
+                        SectionLabel("League")
+                        CardBox {
+                            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                                SwitchRow("Counts for the points table", d.counts, "Off for friendlies and practice games") { d.counts = it }
+                            }
+                        }
+                    }
                     SectionLabel("Details")
                     OutlinedTextField(title, { title = it }, label = { Text("Match title (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))

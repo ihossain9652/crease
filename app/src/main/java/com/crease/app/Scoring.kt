@@ -92,9 +92,15 @@ private data class Pending(val runs: Int = 0, val extra: Extra = Extra.NONE, val
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScoringScreen(vm: AppVm, id: String) {
-    val m = vm.match(id) ?: run { LaunchedEffect(Unit) { vm.back() }; return }
-    val s = vm.state(m)
+    val m = vm.match(id)
+    if (m == null) {
+        if (vm.leagueLoaded) LaunchedEffect(Unit) { vm.back() } else Loading()
+        return
+    }
+    val s = vm.state(m) ?: run { LaunchedEffect(Unit) { vm.back() }; return }
     val inn = s.current
+    val mine = vm.canScore(m)
+    var handover by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val ctx = LocalContext.current
 
@@ -117,12 +123,12 @@ fun ScoringScreen(vm: AppVm, id: String) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Bar(m.setup.title, { vm.back() }, sub = "${m.setup.format} · ${rulesShort(s)}") {
+            Bar(s.setup.title, { vm.back() }, sub = "${s.setup.format} · ${rulesShort(s)}") {
                 IconButton(onClick = { vm.go(Screen.Card(id)) }) { Icon(Icons.Outlined.Assessment, "Scorecard") }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More") }
                     DropdownMenu(menu, { menu = false }) {
-                        val playing = s.phase != Phase.OVER && inn != null && inn.closed == null
+                        val playing = mine && s.phase != Phase.OVER && inn != null && inn.closed == null
                         if (playing) {
                             DropdownMenuItem(text = { Text("Swap strike") }, onClick = { menu = false; add(Ev(EvType.SWAP_STRIKE)) })
                             DropdownMenuItem(text = { Text("Retire batter") }, onClick = { menu = false; dialog = "retire" })
@@ -132,7 +138,17 @@ fun ScoringScreen(vm: AppVm, id: String) {
                             if (s.rules.overs == null) DropdownMenuItem(text = { Text("Declare") }, onClick = { menu = false; dialog = "declare" })
                             DropdownMenuItem(text = { Text("End innings") }, onClick = { menu = false; dialog = "endinn" })
                         }
-                        if (s.phase != Phase.OVER) DropdownMenuItem(text = { Text("End match") }, onClick = { menu = false; dialog = "endmatch" })
+                        if (mine && s.phase != Phase.OVER) DropdownMenuItem(text = { Text("End match") }, onClick = { menu = false; dialog = "endmatch" })
+                        if (vm.cloud && mine && s.phase != Phase.OVER && vm.handoverTargets().isNotEmpty())
+                            DropdownMenuItem(text = { Text("Hand over scoring") }, onClick = { menu = false; handover = true })
+                        if (vm.cloud && !mine && vm.isAdmin && s.phase != Phase.OVER)
+                            DropdownMenuItem(text = { Text("Take over scoring") }, onClick = { menu = false; vm.takeOver(m) })
+                        m.meta.code?.let { code ->
+                            DropdownMenuItem(text = { Text("Share live link") }, onClick = {
+                                menu = false
+                                shareText(ctx, "Follow ${s.setup.title} live on Crease: ${AppVm.LINK}$code\nOr enter code $code in the app.")
+                            })
+                        }
                         DropdownMenuItem(text = { Text("Share scorecard") }, onClick = { menu = false; shareScorecard(ctx, vm, s, pdf = false) })
                     }
                 }
@@ -141,6 +157,7 @@ fun ScoringScreen(vm: AppVm, id: String) {
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                if (!mine && s.phase != Phase.OVER) WatchingBanner(vm, m)
                 ScoreHeader(vm, s)
                 if (inn != null && inn.closed == null && s.phase != Phase.OVER) {
                     Spacer(Modifier.height(12.dp))
@@ -152,7 +169,7 @@ fun ScoringScreen(vm: AppVm, id: String) {
                 }
                 if (s.phase == Phase.NEED_INNINGS) {
                     Spacer(Modifier.height(14.dp))
-                    InningsBreak(vm, s) { dialog = "start" }
+                    InningsBreak(vm, s, mine) { dialog = "start" }
                 }
                 if (s.phase == Phase.OVER) {
                     Spacer(Modifier.height(14.dp))
@@ -160,7 +177,9 @@ fun ScoringScreen(vm: AppVm, id: String) {
                 }
                 Spacer(Modifier.height(16.dp))
             }
-            if (s.phase != Phase.OVER && inn != null && inn.closed == null) {
+            if (!mine) {
+                // followers and other scorers just watch
+            } else if (s.phase != Phase.OVER && inn != null && inn.closed == null) {
                 ScoringPad(
                     enabled = s.phase == Phase.PLAY,
                     canUndo = m.events.isNotEmpty(),
@@ -178,7 +197,7 @@ fun ScoringScreen(vm: AppVm, id: String) {
     }
 
     // ---------------------------------------------------------- automatic prompts
-    if (inn != null && s.phase == Phase.NEED_BATTER) {
+    if (mine && inn != null && s.phase == Phase.NEED_BATTER) {
         var onStrike by remember(m.events.size) { mutableStateOf(s.newBatterOnStrike()) }
         val partner = inn.striker ?: inn.nonStriker
         PlayerPicker(
@@ -193,7 +212,7 @@ fun ScoringScreen(vm: AppVm, id: String) {
             secondary = "Undo last ball" to { vm.undo(id) },
         ) { pid -> add(Ev(EvType.NEW_BATTER, p1 = pid, flag = if (partner == null) true else onStrike)) }
     }
-    if (inn != null && (s.phase == Phase.NEED_BOWLER || dialog == "bowler")) {
+    if (mine && inn != null && (s.phase == Phase.NEED_BOWLER || dialog == "bowler")) {
         val opts = s.bowlerOptions(inn)
         val ok = opts.filter { it.second }.map { it.first }.toSet()
         val bpo = s.rules.ballsPerOver
@@ -206,6 +225,14 @@ fun ScoringScreen(vm: AppVm, id: String) {
             onDismiss = if (dialog == "bowler") ({ dialog = "" }) else null,
             secondary = if (dialog == "bowler") null else ("Undo last ball" to { vm.undo(id) }),
         ) { pid -> dialog = ""; add(Ev(EvType.NEW_BOWLER, p1 = pid)) }
+    }
+    if (handover) {
+        val targets = vm.handoverTargets()
+        PlayerPickerPeople(
+            "Hand over scoring", targets.map { it.uid to it.name },
+            note = "They'll get a request on their Crease home screen. You keep scoring until they accept.",
+            onDismiss = { handover = false },
+        ) { uid -> targets.firstOrNull { it.uid == uid }?.let { vm.handOver(m, it) }; handover = false }
     }
     if (dialog == "start") StartInningsDialog(vm, s, onDismiss = { dialog = "" }) { add(it); dialog = "" }
 
@@ -241,6 +268,54 @@ fun ScoringScreen(vm: AppVm, id: String) {
         "endinn" -> ConfirmDialog("End innings?", "Close this innings now, e.g. if play was cut short.", "End innings", { dialog = "" }) { add(Ev(EvType.END_INNINGS)) }
         "endmatch" -> EndMatchDialog(s, { dialog = "" }) { w, t -> add(Ev(EvType.END_MATCH, team = w, note = t)) }
     }
+}
+
+@Composable
+fun Loading() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+}
+
+@Composable
+private fun WatchingBanner(vm: AppVm, m: StoredMatch) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            "Live" + (m.meta.scorerName?.let { " · scored by $it" } ?: ""), Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+        )
+        if (vm.cloud && vm.isAdmin) TextButton(onClick = { vm.takeOver(m) }) { Text("Take over") }
+    }
+}
+
+/** Simple list of people (uid to name) to pick one. */
+@Composable
+fun PlayerPickerPeople(title: String, people: List<Pair<String, String>>, note: String? = null, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                if (note != null) { Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.height(8.dp)) }
+                people.forEach { (uid, name) ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(uid) }.padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Initials(name, 32.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(name)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 fun rulesShort(s: MatchState) = if (s.rules.overs == null) "${s.rules.inningsPerSide} inns" else "${s.rules.overs} ov"
@@ -737,7 +812,7 @@ private fun EndMatchDialog(s: MatchState, onDismiss: () -> Unit, onDone: (Int, S
 // ---------------------------------------------------------------- breaks
 
 @Composable
-private fun InningsBreak(vm: AppVm, s: MatchState, onStart: () -> Unit) {
+private fun InningsBreak(vm: AppVm, s: MatchState, mine: Boolean, onStart: () -> Unit) {
     CardBox {
         Column(Modifier.padding(18.dp)) {
             if (s.innings.isEmpty()) {
@@ -759,9 +834,11 @@ private fun InningsBreak(vm: AppVm, s: MatchState, onStart: () -> Unit) {
                     Text("${s.setup.teams[next].name} need ${maxOf(target, 1)} to win", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
-                Text(if (s.innings.isEmpty()) "Choose openers & bowler" else "Start next innings")
+            if (mine) {
+                Spacer(Modifier.height(14.dp))
+                Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (s.innings.isEmpty()) "Choose openers & bowler" else "Start next innings")
+                }
             }
         }
     }
@@ -796,25 +873,31 @@ private fun ResultCard(vm: AppVm, s: MatchState) {
     }
 }
 
-/** Simple impact score: runs + 20 per wicket + 10 per catch/stumping/run out, with a bonus for the winning side. */
-fun potm(s: MatchState): Pair<String, String>? {
+/** Impact points per player: runs (plus a strike-rate bonus), 22 per wicket, 10 per catch/stumping/run out, 8 for being on the winning side. */
+fun impact(s: MatchState): Map<String, Double> {
     val pts = HashMap<String, Double>()
-    val why = HashMap<String, MutableList<String>>()
     for (inn in s.innings) {
         for (b in inn.batters.values) {
             pts[b.id] = (pts[b.id] ?: 0.0) + b.runs + (if (b.balls > 0 && b.runs >= 20) (b.sr - 100) / 10 else 0.0)
-            if (b.runs > 0) why.getOrPut(b.id) { mutableListOf() } += "${b.runs}${if (b.isOut) "" else "*"} (${b.balls})"
             val f = b.fielder
             if (f != null && (b.out == HowOut.CAUGHT || b.out == HowOut.STUMPED || b.out == HowOut.RUN_OUT)) pts[f] = (pts[f] ?: 0.0) + 10
         }
         for (w in inn.bowlers.values) {
             pts[w.id] = (pts[w.id] ?: 0.0) + w.wkts * 22 + w.maidens * 4 - (if (w.balls >= 6) (w.runs * 6.0 / w.balls - 7) * 2 else 0.0)
-            if (w.wkts > 0) why.getOrPut(w.id) { mutableListOf() } += "${w.wkts}/${w.runs}"
         }
     }
     val win = s.result?.winner ?: -1
     if (win >= 0) for (p in s.squad(win)) pts[p] = (pts[p] ?: 0.0) + 8
-    val best = pts.maxByOrNull { it.value } ?: return null
+    return pts
+}
+
+fun potm(s: MatchState): Pair<String, String>? {
+    val best = impact(s).maxByOrNull { it.value } ?: return null
     if (best.value <= 8) return null
-    return best.key to (why[best.key]?.joinToString(" · ") ?: "")
+    val why = mutableListOf<String>()
+    for (inn in s.innings) {
+        inn.batters[best.key]?.takeIf { it.runs > 0 }?.let { why += "${it.runs}${if (it.isOut) "" else "*"} (${it.balls})" }
+        inn.bowlers[best.key]?.takeIf { it.wkts > 0 }?.let { why += "${it.wkts}/${it.runs}" }
+    }
+    return best.key to why.joinToString(" · ")
 }

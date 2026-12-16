@@ -1,5 +1,6 @@
 package com.crease.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -38,9 +39,23 @@ import androidx.compose.ui.unit.sp
 class MainActivity : ComponentActivity() {
     private val vm: AppVm by viewModels()
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
+
+    /** crease://f/CODE, or https://ihossain9652.github.io/crease/?c=CODE */
+    private fun handleLink(intent: Intent?) {
+        val u = intent?.data ?: return
+        val code = u.getQueryParameter("c") ?: u.lastPathSegment
+        if (code.isNullOrBlank() || code.length < 6) return
+        vm.useCode(code) { err -> if (err != null) vm.message = err }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) handleLink(intent)
         setContent {
             CreaseTheme {
                 var splash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
@@ -58,7 +73,11 @@ class MainActivity : ComponentActivity() {
                     ) { (s, _) ->
                         when (s) {
                             Screen.Home -> HomeScreen(vm)
-                            Screen.NewMatch -> NewMatchScreen(vm)
+                            Screen.Account -> AccountScreen(vm)
+                            is Screen.LeagueView -> LeagueScreen(vm, s.id)
+                            Screen.LeagueSettings -> LeagueSettingsScreen(vm)
+                            Screen.Fixtures -> FixturesScreen(vm)
+                            is Screen.NewMatch -> NewMatchScreen(vm, s.fixtureId)
                             is Screen.Score -> ScoringScreen(vm, s.id)
                             is Screen.Card -> ScorecardScreen(vm, s.id)
                             is Screen.TeamEdit -> TeamEditScreen(vm, s.id)
